@@ -183,6 +183,85 @@ class SummaryTests(unittest.TestCase):
             )
 
 
+class DailyGoalTests(unittest.TestCase):
+    def test_met_goal_counts_only_work_on_target_day(self):
+        import os
+        import tempfile
+
+        from timer import daily_goal, log_session
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "sessions.csv")
+            log_session(path, "work", 1500, day="2026-11-10")
+            log_session(path, "work", 900, day="2026-11-10")
+            log_session(path, "short_break", 300, day="2026-11-10")
+            log_session(path, "work", 1500, day="2026-11-11")
+            result = daily_goal(path, 30, day="2026-11-10")
+        self.assertEqual(result["goal_minutes"], 30.0)
+        self.assertEqual(result["worked_minutes"], 40.0)
+        self.assertEqual(result["remaining_minutes"], 0.0)
+        self.assertEqual(result["percent"], 133.3)
+        self.assertTrue(result["met"])
+
+    def test_unmet_goal_rounds_minutes(self):
+        import os
+        import tempfile
+
+        from timer import daily_goal, log_session
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "sessions.csv")
+            log_session(path, "work", 1250, day="2026-11-10")
+            result = daily_goal(path, 30, day="2026-11-10")
+        self.assertEqual(result["worked_minutes"], 20.83)
+        self.assertEqual(result["remaining_minutes"], 9.17)
+        self.assertEqual(result["percent"], 69.4)
+        self.assertFalse(result["met"])
+
+    def test_missing_log_counts_as_no_work(self):
+        import os
+        import tempfile
+
+        from timer import daily_goal
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "missing.csv")
+            result = daily_goal(path, 25, day="2026-11-10")
+        self.assertEqual(
+            result,
+            {
+                "goal_minutes": 25.0,
+                "worked_minutes": 0.0,
+                "remaining_minutes": 25.0,
+                "percent": 0.0,
+                "met": False,
+            },
+        )
+
+    def test_rejects_non_positive_goal(self):
+        from timer import daily_goal
+
+        with self.assertRaises(ValueError):
+            daily_goal("unused.csv", 0)
+        with self.assertRaises(ValueError):
+            daily_goal("unused.csv", -10)
+
+    def test_accepts_date_and_string_day(self):
+        import datetime
+        import os
+        import tempfile
+
+        from timer import daily_goal, log_session
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "sessions.csv")
+            log_session(path, "work", 1800, day="2026-11-10")
+            by_date = daily_goal(path, 30, day=datetime.date(2026, 11, 10))
+            by_string = daily_goal(path, 30, day="2026-11-10")
+        self.assertEqual(by_date, by_string)
+        self.assertEqual(by_date["worked_minutes"], 30.0)
+
+
 class LongBreakPlanTests(unittest.TestCase):
     def test_inserts_long_break_every_interval(self):
         from timer import plan_with_long_breaks, session_total
