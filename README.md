@@ -20,6 +20,7 @@ python3 -c "from timer import *; print(summary('sessions.csv'))"
 - Readable mm:ss formatting
 - CSV logging with dated rows via log_session(path, kind, seconds, day=None)
 - Seven-day work totals with weekly_stats(path, today=None)
+- Daily goal progress with daily_goal(path, goal_minutes, day=None)
 - Overall totals with summary(path), including legacy two-column logs
 
 ## Tests

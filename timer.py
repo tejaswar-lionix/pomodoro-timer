@@ -77,6 +77,40 @@ def weekly_stats(path, today=None):
     return stats
 
 
+def daily_goal(path, goal_minutes, day=None):
+    """Compare work logged for a day against a daily minute goal."""
+    if goal_minutes <= 0:
+        raise ValueError("goal_minutes must be greater than 0")
+    goal = float(goal_minutes)
+    day = day or date.today()
+    stamp = day.isoformat() if isinstance(day, date) else day
+    seconds = 0
+    try:
+        handle = open(path, newline="", encoding="utf-8")
+    except FileNotFoundError:
+        handle = None
+    if handle:
+        with handle:
+            for row in csv.reader(handle):
+                if not row or row[0] == "kind" or len(row) < 3:
+                    continue
+                kind, value, stamp_value = row[0], row[1], row[2]
+                if kind != "work" or stamp_value != stamp:
+                    continue
+                try:
+                    seconds += int(value)
+                except ValueError:
+                    continue
+    worked = seconds / 60
+    return {
+        "goal_minutes": goal,
+        "worked_minutes": round(worked, 2),
+        "remaining_minutes": round(max(0, goal - worked), 2),
+        "percent": round(worked / goal * 100, 1),
+        "met": worked >= goal,
+    }
+
+
 def summary(path):
     result = {
         "work_minutes": 0.0,
